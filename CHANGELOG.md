@@ -1,0 +1,106 @@
+# TO_Filtered — Changelog
+
+All changes made to the project, newest first.
+
+---
+
+## 2026-07-27 — Project created
+
+Brings together the three existing tools: the NEWTON database, the saved S2
+Explorer systems, and Connection Finder. Takes today's trainer-owner
+connections, rebuilds every backward-looking feature each runner would have if
+its race were already in the database, and applies the saved systems to it.
+
+### New files (this project)
+
+| File | Purpose |
+|---|---|
+| `config.py` | Paths to the two sibling projects, supported regions, track-name normalisation. One file to change when anything moves to a server |
+| `connections.py` | Runs the Connection Finder pipeline in process and takes the matcher's returned records. Filters to GB/IRE, normalises track names, joins back the race-level fields the pipeline discards (surface, going, region, race name) |
+| `headgear.py` | Translates Racing API headgear codes to the database's headgear vocabulary. Combination table is derived by decomposing the database's own 16 values, so it cannot drift from what is stored |
+| `history.py` | Rebuilds career runs, the NEWTON trainer-change columns and the whole last-time-out family from `hrb_newton`. Mirrors `NEWTON_Build.py`'s rules |
+| `todays_card.py` | Maps today's racecard plus derived history into `subset_2`'s raw column shape |
+| `selector.py` | Applies each in-season system through the shared engine. Neutralises `bsp_range` and `year_range`; reports the required BSP band rather than testing it |
+| `pipeline.py` | Orchestrates the daily run end to end and writes the selections CSV |
+| `app.py` | Flask server — routes and page template only, port 5001 |
+| `app.js` | All JavaScript, served via the `/js` route |
+| `validate_history.py` | Validation gate — rebuilds a past date's features and diffs every field against what the database actually stored |
+| `migrate_presets.py` | One-off migration of legacy presets to the current S2 Explorer schema |
+| `PROJECT_PLAN.md` | Design decisions and their reasoning |
+| `PROJECT_BRIEFING.md` | Session context — how it works, how to run it, what is outstanding |
+
+### Changes to sibling projects
+
+| File | Change |
+|---|---|
+| `HRB_dbase_NEWTON/s2_filters.py` | **Created.** `apply_filters`, the group-labelling helpers, `add_derived_columns`, `filter_defaults` and `preset_to_filters` extracted from `S2_Explorer.py` so the dashboard and the daily selector share one filter engine. Reimplementing the rules here would let the two drift apart silently, so that a horse could be reported as qualifying for a system it would never have qualified for in a backtest |
+| `HRB_dbase_NEWTON/S2_Explorer.py` | Now imports the above by name; local definitions removed. 1,592 lines to 1,176. Verified inert: all 35 presets return byte-identical row sets against a pre-refactor baseline, and the app runs headlessly through Streamlit's `AppTest` with zero exceptions |
+| `HRB_dbase_NEWTON/subset2_presets.json` | Migrated (backup at `subset2_presets.backup-20260727-175011.json`). 70 changes across 24 presets, 0 warnings |
+| `TO_Project/*` | **Unmodified.** Consumed as a library |
+
+### Preset migration — what was wrong and what changed
+
+24 of the 35 saved presets were written by earlier versions of S2 Explorer and
+no longer loaded as saved. Two separate failure modes, both silent:
+
+**Renamed or re-bucketed keys.** `_p_list`/`_p_slider` fall back to full-range
+defaults for keys they do not recognise, so the restriction simply vanished.
+
+| Legacy key | Migrated to | Presets |
+|---|---|---|
+| `age_range: [3, 7]` | `age: [3, 4, 5, 6, 7]` | 11 |
+| `month_range: [4, 8]` | `months: [Apr..Aug]` | 3 |
+| `distance_pills` | `distance_range` (contiguity verified against the real furlong universe) | 7 |
+| `dm_groups` | `dist_move_groups` (coarse buckets expanded, `Drop` renamed `Down`) | 2 |
+| `tongue_tie` | Folded into `headgear` | 5 |
+| `handicap: Non-Handicap` | `rt_nh` (20 NH race types with `handicap = 0`, derived from the data) | 1 |
+
+**Changed semantics under an unchanged key name.** The old headgear filter
+matched substring flags (`blnk|h\+b`); the current one matches the exact
+combination string. The vocabularies barely overlap and `_p_list` discards
+unrecognised values, so four systems were filtering on something other than
+what they claimed. Nothing flagged it because the key is still called
+`headgear`.
+
+| System | Was doing | Now |
+|---|---|---|
+| `FLAT 32 - JULY CHPs only` | No headgear filter at all — 16,827 rows | `CkPc`, `CkPc TT` — 2,264 rows |
+| `AW 41 5F-6F 2+prevNEWTON` | No headgear filter — 256 rows | 15 values (everything bar `NONE`) — 1,177 rows |
+| `FLAT 22 JUL-AUG 6.5F-8F` | `NONE` only, excluding the cheek-piece horses it targeted | `CkPc`, `CkPc TT`, `NONE`, `TT` |
+| `FLAT 34 [no IRE] CHP/NONE` | `NONE` only | Same as above |
+
+Also corrected: the old `NONE` option tested `has_headgear == 0`, and tongue tie
+was not among the five garment flags, so old `NONE` admitted tongue-tie-only
+horses where the current one does not.
+
+**Consequence to be aware of:** the P&L used to judge these 24 systems was
+computed under the broken filters. They are now filtering what they claim to,
+but their historical numbers should be re-checked before the systems are trusted.
+
+### Validation
+
+`validate_history.py` rebuilds a past date's features from only the rows that
+preceded it and diffs every field against what `hrb_newton` stored. Ground
+truth, not inspection. Measured across four dates spanning two years (~1,500
+runners): **97.5% of runners have every field correct**, per field 98% to 100%.
+
+Three bugs were caught here that inspecting a day's output could never reveal:
+
+| Bug | Effect | Result |
+|---|---|---|
+| History keyed on horse name alone | Different animals' careers spliced together | `career_runs` 94.8% to 99.0% |
+| `headgear_lto` NULL coerced to `"NONE"` | Wrong headgear bucket on every runner | 35.5% to 100% |
+| Trainer name formats | Phantom trainer changes | `prev_tr` 84.8% to 98.2% |
+
+A fourth was caught by running the selector: `pd.NA.between(-inf, inf)` is
+`False`, so neutralising `bsp_range` while leaving `bfsp_effective` absent
+rejected every runner instead of skipping the test — and looked exactly like a
+selective system finding nothing.
+
+### Measured derivations
+
+| Derivation | Accuracy | Notes |
+|---|---|---|
+| Handicap from race name | 100% National Hunt, 0 false positives overall | Flat is unreliable (88%) — sponsor-dominated titles. Flagged via `race_type_reliable` |
+| Headgear code translation | 351 of 352 runners | Unreadable fragments flagged, not guessed |
+| Trainer surname matching | Verified against all 3,779 distinct trainers | Every one carries the comma format; one particle surname (`De Giles, Ed`) |
