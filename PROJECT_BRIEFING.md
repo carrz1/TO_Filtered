@@ -42,11 +42,15 @@ Step 1 — update the results database as usual (this project reads it, never wr
 Step 2 — open a cmd window and run:
 cd E:\racing\AI\GitHub\TO_Filtered
 
-Step 3 — start the server:
+Step 3 — start the server, either by double-clicking run.bat or with:
 python app.py
 
 Step 4 — open http://localhost:5001 and click "Run Today"
 ```
+
+The server keeps its window occupied while running. If the command prompt comes
+back, it has stopped and the error is on screen above it. `run.bat` pauses on
+exit so a startup error stays visible rather than the window closing on it.
 
 The run takes 20 to 30 seconds: it fetches racecards, rebuilds history for every
 runner, and applies every in-season system. Selections are also written to
