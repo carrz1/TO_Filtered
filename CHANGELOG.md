@@ -4,6 +4,36 @@ All changes made to the project, newest first.
 
 ---
 
+## 2026-07-30 — Show every connection, not just qualifiers; system stats and P/L-by-year in the detail box
+
+**Every T-O connection is now on the page**, not only the ones that qualify
+for a saved system. A non-qualifying horse gets one row with `System` and
+`RequiredBSP` blank instead of being left off entirely. Makes this page a
+superset of Connection Finder rather than a narrower view of it.
+
+`pipeline.run()` now left-joins every connection against the qualifying
+selections (previously an inner join, so non-qualifiers never appeared).
+A horse qualifying for several systems still gets one row per system, as
+before.
+
+**The "show" detail box now reports a system's historical performance**,
+not just what it filters on: Bets, Races, Winners, Win%, BSP P&L (£1) and
+BSP ROI% — the same numbers S2 Explorer's own summary row shows for that
+system — plus a small horizontal bar chart of P/L by year. Computed against
+the system's real saved `bsp_range`/`year_range` (unlike the daily selector,
+which neutralises both), so this reports the actual backtest, not today's
+neutralised version of it.
+
+Depends on two new pieces in `HRB_dbase_NEWTON/s2_filters.py`: `calc_pl`/
+`compute_stats` (moved out of `S2_Explorer.py` so the two pages can never
+report different numbers for the same system) and `load_snapshot()` (a
+cached subset_2 Parquet snapshot shared with S2 Explorer, since computing a
+system's full-history stats needs the whole table in memory). First run
+after this change builds that cache if it doesn't already exist — a few
+seconds once cached, longer the first time.
+
+---
+
 ## 2026-07-27 — Project created
 
 Brings together the three existing tools: the NEWTON database, the saved S2

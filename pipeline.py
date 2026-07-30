@@ -97,6 +97,26 @@ def database_freshness(engine):
     return pd.Timestamp(latest) if latest else None
 
 
+def compute_system_stats(preset, snapshot):
+    """A system's historical performance against the full subset_2 backtest.
+
+    Unlike selector.run(), bsp_range and year_range are NOT neutralised here --
+    this reports what the system actually did in the backtest, the same
+    numbers S2 Explorer's own summary row would show for it.
+    """
+    filters = s2_filters.preset_to_filters(preset, snapshot)
+    filtered = s2_filters.apply_filters(snapshot, filters)
+    filtered = s2_filters.calc_pl(filtered, preset.get("commission", 0.05))
+    stats = s2_filters.compute_stats(filtered)
+
+    year_pl = []
+    if not filtered.empty:
+        by_year = filtered.groupby("year")["profit"].sum().round(2)
+        year_pl = [{"year": int(year), "pl": float(pl)} for year, pl in by_year.items()]
+
+    return stats, year_pl
+
+
 def run(today=None):
     """Return everything the page needs for one day's selections."""
     today = pd.Timestamp(today or pd.Timestamp.today().normalize())
@@ -118,6 +138,10 @@ def run(today=None):
             r[0] for r in engine.connect().execute(
                 text("SELECT DISTINCT headgear FROM hrb_newton WHERE headgear IS NOT NULL")).fetchall()
         ]
+        # Loaded here, inside the engine's lifetime, in case no cached Parquet
+        # snapshot exists yet and one has to be built from subset_2. Once
+        # cached this is a fast Parquet read regardless.
+        snapshot = s2_filters.load_snapshot(engine)
     finally:
         engine.dispose()
 
@@ -125,26 +149,40 @@ def run(today=None):
     presets = json.loads(PRESETS_FILE.read_text(encoding="utf-8"))
     selections, skipped = selector.run(card, presets, today, headgear_vocabulary)
 
+    # Every connection is shown, not only system qualifiers -- a horse with no
+    # qualifying system still gets one row, with System and RequiredBSP blank,
+    # so this page covers what Connection Finder shows plus what qualifies.
+    base = matches[["Time", "Track", "Horse", "Trainer", "Owner", "Confidence"]].join(
+        card[["history_stale", "headgear_certain"]])
+
+    if selections.empty:
+        merged = base.copy()
+        merged["System"] = None
+        merged["RequiredBSP"] = None
+    else:
+        merged = base.merge(
+            selections[["index", "System", "RequiredBSP"]],
+            how="left", left_index=True, right_on="index")
+
+    merged = merged.sort_values(["Time", "Track", "Horse"])
+
     rows = []
-    if not selections.empty:
-        joined = selections.join(
-            matches[["Time", "Track", "Horse", "Trainer", "Owner", "Confidence"]], on="index")
-        joined = joined.join(card[["history_stale", "headgear_certain"]], on="index")
-        joined = joined.sort_values(["Time", "Track", "Horse"])
-        for _, row in joined.iterrows():
-            rows.append({
-                "Time": row["Time"], "Track": row["Track"], "Horse": row["Horse"],
-                "Trainer": row["Trainer"], "Owner": row["Owner"],
-                "Confidence": row["Confidence"], "System": row["System"],
-                "RequiredBSP": row["RequiredBSP"],
-                "Stale": bool(row["history_stale"]),
-                "HeadgearUncertain": not bool(row["headgear_certain"]),
-            })
+    for _, row in merged.iterrows():
+        rows.append({
+            "Time": row["Time"], "Track": row["Track"], "Horse": row["Horse"],
+            "Trainer": row["Trainer"], "Owner": row["Owner"],
+            "Confidence": row["Confidence"],
+            "System": row["System"] if pd.notna(row["System"]) else "",
+            "RequiredBSP": row["RequiredBSP"] if pd.notna(row["RequiredBSP"]) else "",
+            "Stale": bool(row["history_stale"]),
+            "HeadgearUncertain": not bool(row["headgear_certain"]),
+        })
 
     systems = {}
-    for name in {row["System"] for row in rows}:
+    for name in sorted({row["System"] for row in rows if row["System"]}):
         filters, caveats = describe_system(presets[name])
-        systems[name] = {"filters": filters, "caveats": caveats}
+        stats, year_pl = compute_system_stats(presets[name], snapshot)
+        systems[name] = {"filters": filters, "caveats": caveats, "stats": stats, "year_pl": year_pl}
 
     save_csv(rows, today)
 

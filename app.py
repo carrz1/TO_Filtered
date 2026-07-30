@@ -54,11 +54,25 @@ PAGE = """<!doctype html>
                 font-size: 12px; padding: 0; }
   .detailBox { padding: 8px 2px 12px 2px; }
   .detailTitle { font-weight: 600; margin-bottom: 6px; }
-  table.filters { width: auto; box-shadow: none; background: transparent; }
+  .detailGrid { display: flex; gap: 36px; align-items: flex-start; flex-wrap: wrap; }
+  table.filters { width: auto; box-shadow: none; background: transparent; flex: 0 0 auto; }
   table.filters th { background: transparent; width: 210px; color: #6b7280;
                      font-weight: 500; cursor: default; }
   table.filters th, table.filters td { border-bottom: 1px solid #f1f3f5; white-space: normal; }
   .caveat { margin-top: 8px; color: #9a6700; font-size: 12px; }
+  .statsPanel { flex: 1 1 320px; min-width: 280px; }
+  .statsTiles { display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 16px; }
+  .statTile { min-width: 88px; }
+  .statValue { font-size: 16px; font-weight: 600; color: #1d2129; }
+  .statLabel { font-size: 11px; color: #6b7280; margin-top: 2px; }
+  .yearChart { max-width: 480px; }
+  .chartTitle { font-size: 12px; font-weight: 600; color: #6b7280; margin-bottom: 8px; }
+  .yearRow { display: flex; align-items: center; gap: 8px; height: 16px; margin-bottom: 3px; }
+  .yearLabel { width: 38px; font-size: 11px; color: #6b7280; text-align: right; flex: 0 0 auto; }
+  .barArea { position: relative; flex: 1 1 auto; height: 12px; }
+  .zeroLine { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #d0d5dd; }
+  .bar { position: absolute; top: 1px; bottom: 1px; border-radius: 2px; }
+  .barValue { width: 72px; font-size: 11px; color: #4b5563; text-align: right; flex: 0 0 auto; }
   .skippedBox { margin-top: 20px; font-size: 12px; color: #4b5563; }
   .skippedBox ul { margin: 4px 0 0 18px; padding: 0; }
   .muted { color: #9ca3af; }
@@ -68,7 +82,7 @@ PAGE = """<!doctype html>
 </head>
 <body>
   <h1>Filtered Connections</h1>
-  <div class="sub">Today's trainer-owner connections, filtered through the saved Subset 2 systems.</div>
+  <div class="sub">Today's trainer-owner connections, with the saved Subset 2 systems applied. A blank System means the connection didn't qualify for any saved system.</div>
   <button class="primary" id="runButton">Run Today</button>
   <div class="status" id="status">Ready.</div>
   <div id="notes"></div>

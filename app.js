@@ -55,8 +55,9 @@ function render(meta) {
 }
 
 function renderMeta(meta) {
+    var qualified = state.rows.filter(function (row) { return !!row.System; }).length;
     var parts = [];
-    parts.push(state.rows.length + " selection(s)");
+    parts.push(qualified + " selection(s)");
     parts.push("from " + meta.connections + " connection(s)");
     parts.push(meta.systems_run + " system(s) run");
     setStatus(parts.join("  -  "), false);
@@ -92,6 +93,7 @@ function renderTable() {
     });
 
     var body = sorted.map(function (row, index) {
+        var qualified = !!row.System;
         var cells = COLUMNS.map(function (column) {
             var value = row[column.key] || "";
             if (column.key === "Confidence") {
@@ -105,8 +107,12 @@ function renderTable() {
                 if (row.HeadgearUncertain) { flags += " <span class=\"flag\" title=\"Part of this horse headgear code could not be read - verify by eye\">headgear?</span>"; }
                 return "<td>" + escapeHtml(value) + flags + "</td>";
             }
-            return "<td title=\"" + escapeHtml(value) + "\">" + escapeHtml(value) + "</td>";
+            var cellClass = !qualified && (column.key === "System" || column.key === "RequiredBSP") ? " class=\"muted\"" : "";
+            return "<td" + cellClass + " title=\"" + escapeHtml(value) + "\">" + escapeHtml(value) + "</td>";
         }).join("");
+        if (!qualified) {
+            return "<tr class=\"noQualifier\">" + cells + "<td></td></tr>";
+        }
         var toggle = "<td><button class=\"link\" data-system=\"" + escapeHtml(row.System) + "\" data-row=\"" + index + "\">show</button></td>";
         return "<tr>" + cells + toggle + "</tr>" +
                "<tr class=\"detail\" id=\"detail-" + index + "\"><td colspan=\"" + (COLUMNS.length + 1) + "\">" + describeSystem(row.System) + "</td></tr>";
@@ -147,7 +153,49 @@ function describeSystem(name) {
     }
 
     return "<div class=\"detailBox\"><div class=\"detailTitle\">" + escapeHtml(name) + "</div>" +
-           "<table class=\"filters\">" + rows + "</table>" + caveats + "</div>";
+           "<div class=\"detailGrid\">" +
+           "<table class=\"filters\">" + rows + "</table>" +
+           statsPanelHtml(system.stats, system.year_pl) +
+           "</div>" + caveats + "</div>";
+}
+
+function statsPanelHtml(stats, yearPl) {
+    if (!stats) { return ""; }
+    var tiles = [
+        ["Bets", stats.bets.toLocaleString()],
+        ["Races", stats.races.toLocaleString()],
+        ["Winners", stats.winners.toLocaleString()],
+        ["Win%", stats.win_pct.toFixed(1) + "%"],
+        ["BSP P&L (£1)", "£" + stats.pl.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })],
+        ["BSP ROI%", stats.roi.toFixed(1) + "%"]
+    ];
+    var tilesHtml = tiles.map(function (t) {
+        return "<div class=\"statTile\"><div class=\"statValue\">" + escapeHtml(t[1]) + "</div>" +
+               "<div class=\"statLabel\">" + escapeHtml(t[0]) + "</div></div>";
+    }).join("");
+
+    return "<div class=\"statsPanel\">" +
+           "<div class=\"statsTiles\">" + tilesHtml + "</div>" +
+           yearChartHtml(yearPl) +
+           "</div>";
+}
+
+function yearChartHtml(yearPl) {
+    if (!yearPl || !yearPl.length) { return ""; }
+    var maxAbs = Math.max.apply(null, yearPl.map(function (y) { return Math.abs(y.pl); })) || 1;
+    var rows = yearPl.map(function (y) {
+        var positive = y.pl >= 0;
+        var pct = Math.abs(y.pl) / maxAbs * 50;
+        var barStyle = positive
+            ? "left:50%;width:" + pct + "%;background:#2ecc71;"
+            : "left:" + (50 - pct) + "%;width:" + pct + "%;background:#e74c3c;";
+        return "<div class=\"yearRow\">" +
+               "<div class=\"yearLabel\">" + escapeHtml(y.year) + "</div>" +
+               "<div class=\"barArea\"><div class=\"zeroLine\"></div><div class=\"bar\" style=\"" + barStyle + "\"></div></div>" +
+               "<div class=\"barValue\">£" + y.pl.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 }) + "</div>" +
+               "</div>";
+    }).join("");
+    return "<div class=\"yearChart\"><div class=\"chartTitle\">P/L by Year (BSP)</div>" + rows + "</div>";
 }
 
 function renderSkipped() {
