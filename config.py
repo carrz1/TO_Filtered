@@ -11,7 +11,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent
 TO_PROJECT_ROOT = Path("E:/racing/AI/GitHub/TO_Project")
 NEWTON_ROOT     = Path("E:/racing/AI/GitHub/HRB_dbase_NEWTON")
 
-PRESETS_FILE = NEWTON_ROOT / "subset2_presets.json"
+PRESETS_FILE = NEWTON_ROOT / "streamlit" / "subset2_presets.json"
 OUTPUT_DIR   = PROJECT_ROOT / "output"
 LOG_FILE     = PROJECT_ROOT / "to_filtered.log"
 

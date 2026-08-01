@@ -4,6 +4,36 @@ All changes made to the project, newest first.
 
 ---
 
+## 2026-08-01 — Fix: PRESETS_FILE path broken by the dbase/streamlit split
+
+`/api/selections` was returning 500 (`FileNotFoundError` on
+`subset2_presets.json`). The 2026-07-31 note below said the
+`HRB_dbase_NEWTON` reorganisation needed no change on this side, but that
+was only true for `s2_filters.py` — `subset2_presets.json` itself moved into
+`streamlit/` during the same split. `PRESETS_FILE` in `config.py` still
+pointed at the old `HRB_dbase_NEWTON` root.
+
+Fixed by updating `PRESETS_FILE` to `NEWTON_ROOT / "streamlit" /
+"subset2_presets.json"`. Verified with a server restart and a 200 from
+`/api/selections`.
+
+---
+
+## 2026-07-31 — Note: HRB_dbase_NEWTON reorganised into dbase/ and streamlit/
+
+No code change on this side. `HRB_dbase_NEWTON` split its files into
+`dbase/` (build/audit pipeline) and `streamlit/` (dashboards) folders for
+organisation. `s2_filters.py` — the module this project imports directly
+(`pipeline.py`, `selector.py`, `todays_card.py`, all via
+`sys.path.insert(0, NEWTON_ROOT)` then `import s2_filters`) — deliberately
+stayed at the `HRB_dbase_NEWTON` repo root rather than moving into either
+subfolder, specifically so this cross-repo import wouldn't break. Verified
+after the move: `import s2_filters` still resolves correctly, `NEWTON_ROOT`
+in `config.py`/`migrate_presets.py` needs no change. Noting here in case
+`HRB_dbase_NEWTON` ever gets reorganised again.
+
+---
+
 ## 2026-07-30 — Show every connection, not just qualifiers; system stats and P/L-by-year in the detail box
 
 **Every T-O connection is now on the page**, not only the ones that qualify
