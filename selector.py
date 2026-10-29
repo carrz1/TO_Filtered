@@ -95,7 +95,7 @@ def active_filters(preset):
     Neutralised settings are reported separately rather than hidden, so it is
     always clear which parts of a system were not tested.
     """
-    ignored = {"commission"}
+    ignored = {"commission", *s2_filters.PRESET_META_KEYS}
     neutral = ("", [], None, "Both", "All", "All horses", False)
 
     applied = {}
