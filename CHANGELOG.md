@@ -4,6 +4,17 @@ All changes made to the project, newest first.
 
 ---
 
+## 2026-10-29 — Ignore preset date fields when describing a system
+
+The HRB_dbase_NEWTON dashboards now stamp each preset with `created`,
+`created_window` (estimated, for older presets) and `last_saved`. These
+describe the preset, not the horses it selects. `selector.active_filters()`
+now skips them via `s2_filters.PRESET_META_KEYS`, so they don't appear as
+filters in a system's detail box. `preset_to_filters` already ignored them,
+so selections are unchanged (checked against all 144 presets).
+
+---
+
 ## 2026-08-01 — Fix: PRESETS_FILE path broken by the dbase/streamlit split
 
 `/api/selections` was returning 500 (`FileNotFoundError` on
