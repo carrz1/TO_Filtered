@@ -4,6 +4,25 @@ All changes made to the project, newest first.
 
 ---
 
+## 2026-12-18 — Daily preset matcher for the TO workbook (`daily_presets.py`)
+
+New standalone script: reads the horse list from the day's TO workbook
+(`E:\racing\<year>\TO\<mm Mon>\<dd.mm.yyyy> <Day>.xlsx`, "TO" sheet), joins each
+horse to today's racecard (going, headgear, weight, OR, DSLR), rebuilds history
+from `hrb_newton` and runs all saved S2 presets through `s2_filters.apply_filters`.
+Writes a self-contained HTML page (horse by horse, presets underneath, each with
+its required BSP band and backtest stats, Excel embedded as a download button)
+and an `.xlsx` to `output/presets/`. BSP and year ranges neutralised as in
+`selector.py`. Reuses `history.py`, `todays_card.py`, `selector.py`,
+`pipeline.py` unchanged; nothing in TO_Project or HRB_dbase_NEWTON is modified
+or written to. `nr_lto` is read from the workbook's NR LTO sheet (closes that
+gap for this script only; the Flask app still hardcodes 0).
+Skill: `ClaudeTO/.claude/skills/daily-preset-matches`. Launcher: `Run_Daily_Presets.bat`.
+First run, 2026-12-18: 57 of 58 horses found on the card, 52 qualify for at least
+one preset, 59 distinct presets matched, 67 out of season.
+
+---
+
 ## 2026-10-29 — Ignore preset date fields when describing a system
 
 The HRB_dbase_NEWTON dashboards now stamp each preset with `created`,
