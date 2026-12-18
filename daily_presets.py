@@ -174,6 +174,47 @@ def preset_stats(code_name, preset, snapshot, snap_stamp):
     return stats
 
 
+# ------------------------------------------------- horses whose history is behind
+
+# Filters that read the horse's most recent run (or count its runs). When the
+# database is missing that run, these are computed from the wrong race.
+LTO_FILTERS = {
+    "dist_move_groups", "best_3_groups", "best_5_groups", "best_10_groups",
+    "race_sex_lto", "rcode_lto", "headgear_lto", "headgear_change", "claim_lto",
+    "direction_lto", "runners_lto_range", "placing_lto_groups", "dist_beaten_groups",
+    "rcm_groups", "nr_lto", "cr_groups", "runs_tr_groups", "runs_prev_groups",
+    "prev_tr_groups", "trainer_returned",
+}
+LTO_WARNING = "last-time-out data unreliable (horse's latest run is not in HRB)"
+
+
+def missing_run_note(horse_id, day):
+    """What the Racing API says the horse's latest run was, for a stale horse.
+
+    HRB holds GB and Irish racing only, so a run in France, Hong Kong etc. never
+    reaches hrb_newton and every last-time-out figure is one run behind.
+    """
+    try:
+        import requests
+        from requests.auth import HTTPBasicAuth
+        username, password = API_pipeline.load_credentials()
+        resp = requests.get("https://api.theracingapi.com/v1/racecards/{}/results".format(horse_id),
+                            auth=HTTPBasicAuth(username, password), params={"limit": 10}, timeout=30)
+        resp.raise_for_status()
+        prior = [r for r in resp.json().get("results", []) if r["date"] < str(day.date())]
+        if not prior:
+            return "history may be stale"
+        r = max(prior, key=lambda x: x["date"])
+        when = pd.Timestamp(r["date"]).strftime("%d %b")
+        course = re.sub(r"\s*\([A-Za-z]{2,3}\)\s*$", "", r.get("course", ""))
+        if r.get("region") in ("GB", "IRE"):
+            return "last ran {} {} - missing from HRB".format(course, when)
+        return "last ran {} ({}) {} - abroad, not in HRB".format(course, r.get("region"), when)
+    except Exception as exc:  # the page must still build if the API hiccups
+        log.warning("Could not look up latest run for %s: %s", horse_id, exc)
+        return "history may be stale"
+
+
 # --------------------------------------------------------------------- the run
 
 def run(workbook, day):
@@ -212,7 +253,13 @@ def run(workbook, day):
         for name in sorted(selections["System"].unique()):
             hits[name] = preset_stats(name, presets[name], snapshot, snap_stamp)
 
+    stale_notes = {}
+    for idx in card.index[card["history_stale"].astype(bool)]:
+        stale_notes[idx] = missing_run_note(matches.loc[idx, "HorseId"], day)
+        log.info("Stale history: %s - %s", matches.loc[idx, "Horse"], stale_notes[idx])
+
     return {
+        "stale_notes": stale_notes,
         "day": day, "workbook": Path(workbook), "matches": matches, "card": card,
         "selections": selections, "skipped": skipped, "presets": presets,
         "stats": hits, "unmatched": unmatched, "latest": latest,
@@ -246,7 +293,9 @@ def build_tables(res):
                 "bsp": s["RequiredBSP"] or "any",
                 "bets": st.get("bets"), "win_pct": st.get("win_pct"),
                 "pl": st.get("pl"), "roi": st.get("roi"),
-                "warn": preset_warnings(res["presets"][s["System"]]),
+                "warn": preset_warnings(res["presets"][s["System"]])
+                        + ([LTO_WARNING] if idx in res["stale_notes"]
+                           and LTO_FILTERS & set(selector.active_filters(res["presets"][s["System"]])) else []),
             })
         plist.sort(key=lambda p: p["code"])
         c = card.loc[idx]
@@ -258,6 +307,7 @@ def build_tables(res):
             "runners": m["SoF"],
             "presets": plist,
             "stale": bool(c.get("history_stale", False)),
+            "stale_note": res["stale_notes"].get(idx, ""),
             "hg_uncertain": not bool(c.get("headgear_certain", True)),
             "debut": bool(c.get("is_debutant", False)),
         })
@@ -279,7 +329,8 @@ def write_excel(res, horses, path):
     for h in horses:
         summary.append({
             "Time": h["time"], "Track": h["track"], "Horse": h["horse"], "Trainer": h["trainer"],
-            "Owner": h["owner"], "Race": h["race"], "No. of presets": len(h["presets"]),
+            "Owner": h["owner"], "Race": h["race"], "Data warning": h["stale_note"],
+            "No. of presets": len(h["presets"]),
             "Preset codes": ", ".join(p["code"] for p in h["presets"]),
         })
         for p in h["presets"] or [None]:
@@ -290,6 +341,7 @@ def write_excel(res, horses, path):
                 "Required BSP (check at the off)": p["bsp"] if p else "",
                 "Backtest bets": p["bets"] if p else None, "Win %": round(p["win_pct"], 1) if p else None,
                 "BSP P&L (£1)": round(p["pl"], 2) if p else None, "BSP ROI %": round(p["roi"], 1) if p else None,
+                "Data warning": h["stale_note"],
                 "Not fully tested": "; ".join(p["warn"]) if p else "",
             })
     preset_rows = []
@@ -336,7 +388,7 @@ def write_html(res, horses, xlsx_path, path):
     for h in horses:
         flags = ""
         if h["debut"]: flags += '<span class="flag">first run</span>'
-        if h["stale"]: flags += '<span class="flag warn">history may be stale</span>'
+        if h["stale"]: flags += '<span class="flag warn">{}</span>'.format(e(h["stale_note"] or "history may be stale"))
         if h["hg_uncertain"]: flags += '<span class="flag warn">headgear unclear</span>'
         if h["presets"]:
             body = "".join(

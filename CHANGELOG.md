@@ -4,6 +4,18 @@ All changes made to the project, newest first.
 
 ---
 
+## 2026-12-18 — daily_presets: say which run is missing for stale-history horses
+
+When a horse's database history is behind the racecard (typically a run in
+France / Hong Kong etc., which HRB does not hold), the page now says what the
+Racing API reports its latest run was ("last ran Deauville (FR) 08 Aug - abroad,
+not in HRB", or "missing from HRB" for a GB/IRE run), and marks every matched
+preset that reads last-time-out or run-count fields as "last-time-out data
+unreliable". Shown in the Excel as "Data warning". Tested by adding Poker
+(Deauville 08 Aug) to a scratch copy of the workbook.
+
+---
+
 ## 2026-12-18 — Fix: lone same-name namesake accepted as the horse's history
 
 `history.select_identity` returned the only candidate for a name without checking
