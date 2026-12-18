@@ -90,6 +90,20 @@ def db_trainer_surname(trainer):
     return canonical_surname(trainer)
 
 
+def db_horse_name(name):
+    """A racecard horse name in the form hrb_newton stores it.
+
+    The database keeps letters and spaces only: apostrophes are stripped
+    ("He's A Latchico" is stored as "Hes A Latchico") and the country suffix is
+    dropped ("Foo (IRE)"). Looking up the racecard name as written misses every
+    such horse, which then reads as a first-time-out debutant and fabricates
+    qualifiers for the debut systems.
+    """
+    name = re.sub(r"\s*\([^)]*\)", "", str(name or ""))
+    name = re.sub(r"[^A-Za-z ]", "", name)
+    return re.sub(r"\s+", " ", name).strip().upper()
+
+
 def load_history(engine, horse_names):
     """Every hrb_newton row for the named horses, oldest first.
 
@@ -107,7 +121,7 @@ def load_history(engine, horse_names):
     query = text(
         "SELECT " + HISTORY_COLUMNS + " FROM hrb_newton "
         "WHERE UPPER(horse_name) IN :names"
-    ).bindparams(names=tuple(sorted({n.upper() for n in horse_names})))
+    ).bindparams(names=tuple(sorted({db_horse_name(n) for n in horse_names})))
     history = pd.read_sql(query, engine)
     history["racedate"] = pd.to_datetime(history["racedate"])
     history["key"] = history["horse_name"].str.upper().str.strip()
@@ -281,7 +295,7 @@ def build(engine, matches, today):
     for _, runner in matches.iterrows():
         age = pd.to_numeric(runner.get("Age"), errors="coerce")
         foal_year = today.year - age if pd.notna(age) else None
-        candidates = by_name.get(str(runner["Horse"]).upper().strip())
+        candidates = by_name.get(db_horse_name(runner["Horse"]))
         derived.append(derive(runner, select_identity(
             candidates, str(runner.get("Bred") or "") or None, foal_year), today))
     features = pd.DataFrame(derived, index=matches.index)

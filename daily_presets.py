@@ -56,9 +56,10 @@ STATS_CACHE = PRESET_DIR / "preset_stats_cache.json"
 # Filters this tool cannot evaluate faithfully from a racecard. A preset that
 # restricts on one of these is still run, but its matches carry a warning (or,
 # for class move, cannot match at all because the value is never derived).
+# Claim LTO is NOT here: it comes from hrb_newton and was cross-checked against
+# the Racing API's per-run jockey_claim_lbs (52 of 52 horses agreed, 2026-12-18).
 UNVERIFIED = {
-    "claim": "jockey claim not published on the API plan",
-    "claim_lto": "jockey claim last time not verified",
+    "claim": "today's jockey claim is not on the pre-race racecard",
     "rcm_groups": "class move is not derived, so this preset cannot match",
 }
 
@@ -459,8 +460,15 @@ def main():
 
     res = run(wb, day)
     horses = build_tables(res)
-    xlsx = write_excel(res, horses, PRESET_DIR / "{}_preset_matches.xlsx".format(day.date()))
-    page = write_html(res, horses, xlsx, PRESET_DIR / "{}_preset_matches.html".format(day.date()))
+    stem = "{}_preset_matches".format(day.date())
+    try:
+        xlsx = write_excel(res, horses, PRESET_DIR / (stem + ".xlsx"))
+    except PermissionError:
+        # The earlier file is open in Excel and Windows locks it; write a new one.
+        stem += "_" + dt.datetime.now().strftime("%H%M")
+        log.warning("Earlier Excel file is open - writing %s instead", stem)
+        xlsx = write_excel(res, horses, PRESET_DIR / (stem + ".xlsx"))
+    page = write_html(res, horses, xlsx, PRESET_DIR / (stem + ".html"))
     n_w = sum(1 for h in horses if h["presets"])
     print("\n{} horses, {} with at least one preset.\nPage : {}\nExcel: {}".format(len(horses), n_w, page, xlsx))
     if not a.no_open:

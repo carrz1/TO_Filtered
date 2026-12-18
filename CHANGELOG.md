@@ -4,6 +4,19 @@ All changes made to the project, newest first.
 
 ---
 
+## 2026-12-18 — Fix: horses with apostrophes in their name read as debutants
+
+`history.py` looked horses up by the racecard name as written, but hrb_newton
+stores names with apostrophes and country suffixes removed ("Hes A Latchico",
+"Rorys Gold"). Such horses found no history, were treated as first-timers and
+fabricated qualifiers for the debut systems (affects the Flask app too). Added
+`db_horse_name()` and used it for both the query and the lookup key. On
+18.12.2026 it corrected He's A Latchico and Rory's Gold. Racing API's per-run
+`jockey_claim_lbs` also confirmed `claim_lto` from the database (52/52 agree);
+`daily_presets.py` no longer flags claim_lto as untested.
+
+---
+
 ## 2026-12-18 — Daily preset matcher for the TO workbook (`daily_presets.py`)
 
 New standalone script: reads the horse list from the day's TO workbook
