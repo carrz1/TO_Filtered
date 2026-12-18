@@ -151,6 +151,22 @@ def select_identity(candidates, bred=None, foal_year=None):
         return candidates
 
     groups = list(dict(tuple(candidates.groupby("identity"))).values())
+
+    # A horse's foaling year is fixed, so a same-named animal foaled years away
+    # cannot be it. Without this a lone old namesake (a 1995 foal for a 2-year-old
+    # debutant) is accepted just because it is the only candidate, and its dead
+    # career is read as the debutant's history. Two years of slack absorbs the odd
+    # mis-recorded age.
+    if foal_year is not None and not (isinstance(foal_year, float) and pd.isna(foal_year)):
+        plausible = []
+        for g in groups:
+            modal = g["foal_year"].mode(dropna=True)
+            if modal.empty or (modal - foal_year).abs().min() <= 2:
+                plausible.append(g)
+        if not plausible:
+            return candidates.iloc[0:0]
+        groups = plausible
+
     if len(groups) == 1:
         return groups[0]
 

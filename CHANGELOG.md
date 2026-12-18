@@ -4,6 +4,21 @@ All changes made to the project, newest first.
 
 ---
 
+## 2026-12-18 — Fix: lone same-name namesake accepted as the horse's history
+
+`history.select_identity` returned the only candidate for a name without checking
+age, so a 2yo debutant (Father D) inherited an unrelated 1995-foaled namesake's
+2003-04 career. Candidates whose foaling year is more than 2 years from the
+racecard's are now rejected. `validate_history.py 2026-07-10`: career_runs
+99.2% to 100%, dist_move 99.2% to 100%, rcode_lto 99.2% to 100%, best_3runs
+98.2% to 99.0%, prev_tr 98.2% to 99.0%; no field got worse.
+Also checked (no change needed): the Racing API serves jumps and flat/AW runs
+alike in a horse's past results and its days-since-last-run, so LTO is not
+code-restricted (338 DB runs checked, 0 missing jumps runs; 4 of 4 jumps-to-AW
+runners' DSLR matched the database).
+
+---
+
 ## 2026-12-18 — Fix: horses with apostrophes in their name read as debutants
 
 `history.py` looked horses up by the racecard name as written, but hrb_newton
