@@ -11,6 +11,7 @@ it qualifies for, with the preset's required BSP band and backtest stats.
 
 Output (in `E:\racing\AI\GitHub\TO_Filtered\output\presets\`):
 - `YYYY-MM-DD_preset_matches.html` – self-contained page, search/filter by preset code,
+  **Sort by** Race Time / Horse / No of Presets, "Only horses with presets" checkbox,
   **Download Excel** button (spreadsheet is embedded in the page)
 - `YYYY-MM-DD_preset_matches.xlsx` – sheets: By horse, Horse x preset, Presets matched, Out of season
 
