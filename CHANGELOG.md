@@ -4,6 +4,15 @@ All changes made to the project, newest first.
 
 ---
 
+
+## 2026-12-19 — Preset page: Sort by dropdown, checkbox spacing
+
+- `daily_presets.py` page: new **Sort by** dropdown after the presets filter —
+  Race Time (default; time then track), Horse (A-Z), No of Presets (most first,
+  ties by race time). Sorting is in the page, so it works with search and filters.
+- The "Only horses with presets" checkbox now sits next to its label; the gap came
+  from the search box's 260px minimum width also applying to the checkbox.
+
 ## 2026-12-18 — daily_presets: say which run is missing for stale-history horses
 
 When a horse's database history is behind the racecard (typically a run in

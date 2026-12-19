@@ -407,7 +407,7 @@ def write_html(res, horses, xlsx_path, path):
         else:
             body = '<div class="none">Qualifies for no saved preset</div>'
         cards.append(
-            '<section class="horse {has}" data-search="{s}" data-codes="{codes}">'
+            '<section class="horse {has}" data-search="{s}" data-codes="{codes}" data-name="{sn}" data-time="{st}" data-n="{np}">'
             '<header><div><span class="time">{t}</span> <span class="track">{tr}</span> '
             '<span class="hname">{n}</span>{f}</div>'
             '<div class="count">{k}</div></header>'
@@ -416,6 +416,7 @@ def write_html(res, horses, xlsx_path, path):
                 has="has" if h["presets"] else "no", t=e(h["time"]), tr=e(h["track"]), n=e(h["horse"]), f=flags,
                 s=e((h["horse"] + " " + h["trainer"] + " " + h["owner"] + " " + h["track"]).lower()),
                 codes=" ".join(p["code"] for p in h["presets"]),
+                sn=e(h["horse"].lower()), st=e(h["time"] + " " + h["track"]), np=len(h["presets"]),
                 k="{} preset{}".format(len(h["presets"]), "" if len(h["presets"]) == 1 else "s") if h["presets"] else "none",
                 ag=e(h["age_sex"]), race=e(h["race"]), nr=e(str(h["runners"])),
                 trn=e(h["trainer"]), own=e(h["owner"]), body=body))
@@ -450,7 +451,8 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
  h1{{font-size:21px;margin:0 0 2px}} .meta{{color:#6b7280;font-size:13px;margin-bottom:14px;line-height:1.6}}
  .bar{{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0 16px}}
  .bar input,.bar select{{padding:8px 10px;border:1px solid #cfd4dc;border-radius:6px;font-size:14px}}
- .bar input{{min-width:260px}}
+ .bar #q{{min-width:260px}}
+ .bar label{{display:inline-flex;align-items:center;gap:6px}} .bar label input{{margin:0}}
  a.btn{{background:#1a7f37;color:#fff;border-radius:6px;padding:9px 16px;font-size:14px;text-decoration:none;font-weight:600}}
  label{{font-size:13px}}
  .note{{background:#eef4ff;border-left:4px solid #1f6feb;padding:9px 12px;font-size:13px;margin-bottom:14px;line-height:1.5}}
@@ -480,6 +482,7 @@ Backtest figures use the preset's real BSP band and years, at its saved commissi
  <a class="btn" download="{xname}" href="data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,{b64}">⬇ Download Excel</a>
  <input id="q" placeholder="Search horse, trainer, owner, track…">
  <select id="code"><option value="">All presets</option>{options}</select>
+ <label>Sort by: <select id="sort"><option value="time">Race Time</option><option value="name">Horse</option><option value="n">No of Presets</option></select></label>
  <label><input type="checkbox" id="only" checked> Only horses with presets</label>
 </div>
 <div id="list">{cards}</div>
@@ -490,6 +493,14 @@ Backtest figures use the preset's real BSP band and years, at its saved commissi
   document.querySelectorAll('.horse').forEach(h=>{{
    const ok=(!t||h.dataset.search.includes(t))&&(!c||(' '+h.dataset.codes+' ').includes(' '+c+' '))&&(!only.checked||h.classList.contains('has'));
    h.style.display=ok?'':'none';}});}}
+ const sortSel=document.getElementById('sort'),list=document.getElementById('list');
+ function sortList(){{const k=sortSel.value,hs=[...list.querySelectorAll('.horse')];
+  hs.sort((a,b)=>{{const byTime=a.dataset.time.localeCompare(b.dataset.time);
+   if(k==='name')return a.dataset.name.localeCompare(b.dataset.name)||byTime;
+   if(k==='n')return (b.dataset.n-a.dataset.n)||byTime;
+   return byTime||a.dataset.name.localeCompare(b.dataset.name);}});
+  hs.forEach(h=>list.appendChild(h));}}
+ sortSel.addEventListener('input',sortList);
  [q,code,only].forEach(x=>x.addEventListener('input',apply));apply();
 </script></body></html>
 """
