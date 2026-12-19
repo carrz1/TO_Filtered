@@ -190,7 +190,7 @@ Direct MySQL rather than the parquet snapshot, config-driven credentials, gunico
 
 ## Known Constraints
 
-- Jockey claim is unavailable on the Basic API plan; 2 systems use it.
+- Today's jockey claim is not on the pre-race racecard (Basic plan); 2 systems use it. The previous run's claim is available from the per-horse results endpoint.
 - Horse identity is matched by name. `subset_2` carries a `name_reused` column and the
   project has name-collision audits, so this is a known hazard requiring care.
 - Of 49 matches on 2026-07-27, 39 resolved to `subset_2` history and 10 were genuine

@@ -56,7 +56,28 @@ The run takes 20 to 30 seconds: it fetches racecards, rebuilds history for every
 runner, and applies every in-season system. Selections are also written to
 `output\YYYY-MM-DD_selections.csv`.
 
-To run without the web interface:
+### Daily preset matcher (added 2026-12-18)
+
+A second, standalone way to use the same engine, driven by the day's TO workbook
+instead of the connection finder. Double-click `Run_Daily_Presets.bat`, or:
+
+```
+cd E:\racing\AI\GitHub\TO_Filtered
+python daily_presets.py
+```
+
+It reads `E:\racing\<year>\TO\<mm Mon>\dd.mm.yyyy Day.xlsx`, joins each horse to
+today's racecard, rebuilds history, applies every saved preset in season through
+`selector.py`, and writes `output\presets\<date>_preset_matches.html` and `.xlsx`
+(BSP shown as each preset's stipulation, never tested). Options: `--file`,
+`--date`, `--no-open`. The Claude skill `/daily-preset-matches` wraps it. Today's
+racecard only (Basic plan), so run on the day of racing.
+
+Horses whose database history is behind the API (a foreign run HRB does not hold,
+or a missing GB/IRE run) get a data-warning note, and matched presets that use
+last-time-out fields are marked unreliable.
+
+To run the main app without the web interface:
 
 ```
 python -c "import pipeline; pipeline.configure_logging(); print(pipeline.run()['meta'])"
@@ -166,7 +187,7 @@ catch a systematic error, because there is nothing to check it against.
 | Field | Systems affected | Status |
 |---|---|---|
 | `nr_lto` | 4 | Hardcoded to 0, so `NR LTO`, `FLAT UK NR LTO` and both `FLAT NR LTO 3YO & 4YO` systems currently cannot select. `NEWTON_Build.build_nr_lto` sources it from the NR LTO Excel plus `race_runner` — derivable, not free |
-| `claim` | 2 | Jockey claim is not published on the Basic API plan. Flagged `claim_known = False` |
+| `claim` | 2 | Today's claim is not on the pre-race racecard (Basic plan). Flagged `claim_known = False`. The previous run's claim (`claim_lto`) is available via `/v1/racecards/{horse_id}/results` and agreed with the database for 52 of 52 horses on 2026-12-18 |
 | `race_class_move` | 1 | Needs the Irish class tier from `NEWTON_Build.build_race_class_move`, which is a population-level k-means fit |
 | `race_sex` | 0 | Defaults to `"Mixed"`, not derived. No system uses it |
 
@@ -198,6 +219,14 @@ actually was.
 - The pipeline runs synchronously inside the Flask request, so the browser may
   appear to hang for 20 to 30 seconds. This is normal.
 - This project only ever reads the database.
+- Names are matched the way `hrb_newton` stores them: letters and spaces only
+  (`db_horse_name()` in `history.py`), so apostrophe names such as He's A
+  Latchico are no longer read as debutants. `select_identity` also rejects a
+  namesake whose foal year is more than 2 years from the racecard's.
+- The Racing API is not restricted by race code: jumps and flat/AW runs are
+  served alike and its days-since-last-run ignores code (tested 2026-12-18, 441
+  of 444 runners agree with the database). Disagreements were foreign runs and
+  name collisions, not code differences.
 
 ---
 
