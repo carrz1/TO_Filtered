@@ -91,7 +91,7 @@ def main():
 
     names = tuple(sorted({n.upper() for n in subjects["horse_name"].dropna()}))
     past = pd.read_sql(
-        text("SELECT * FROM hrb_newton WHERE UPPER(horse_name) IN :names AND racedate < :d")
+        text("SELECT * FROM hrb_newton WHERE horse_name IN :names AND racedate < :d")
         .bindparams(names=names, d=target.date()),
         engine,
     )

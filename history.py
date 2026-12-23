@@ -118,9 +118,11 @@ def load_history(engine, horse_names):
     """
     if not horse_names:
         return pd.DataFrame()
+    # No UPPER() around horse_name: the column's collation already ignores case,
+    # and wrapping it stops MySQL using the index (full scan of 2.9M rows).
     query = text(
         "SELECT " + HISTORY_COLUMNS + " FROM hrb_newton "
-        "WHERE UPPER(horse_name) IN :names"
+        "WHERE horse_name IN :names"
     ).bindparams(names=tuple(sorted({db_horse_name(n) for n in horse_names})))
     history = pd.read_sql(query, engine)
     history["racedate"] = pd.to_datetime(history["racedate"])
