@@ -282,6 +282,7 @@ def derive(runner, horse_history, today):
         "runs_tr": runs_tr,
         "trainer_returned": returned,
         "history_complete": 1,
+        "last_run": last["racedate"],
         "dist_move": dist_move,
         "race_class_move": None,
         "best_3runs": _best_finish(placings[-3:]),

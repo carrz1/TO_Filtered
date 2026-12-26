@@ -188,8 +188,12 @@ LTO_FILTERS = {
 LTO_WARNING = "last-time-out data unreliable (horse's latest run is not in HRB)"
 
 
-def missing_run_note(horse_id, day):
+def missing_run_note(horse_id, day, last_run):
     """What the Racing API says the horse's latest run was, for a stale horse.
+
+    Returns None when the database already holds that run. The racecard's days
+    since last run was then counting something that is not a run under Rules
+    (most likely a point-to-point), so nothing is missing.
 
     HRB holds GB and Irish racing only, so a run in France, Hong Kong etc. never
     reaches hrb_newton and every last-time-out figure is one run behind.
@@ -205,6 +209,8 @@ def missing_run_note(horse_id, day):
         if not prior:
             return "history may be stale"
         r = max(prior, key=lambda x: x["date"])
+        if r["date"] <= str(last_run.date()):
+            return None
         when = pd.Timestamp(r["date"]).strftime("%d %b")
         course = re.sub(r"\s*\([A-Za-z]{2,3}\)\s*$", "", r.get("course", ""))
         if r.get("region") in ("GB", "IRE"):
@@ -215,13 +221,50 @@ def missing_run_note(horse_id, day):
         return "history may be stale"
 
 
+def read_nr_lto_file(day):
+    """HRB's "Non runner since last run" list, saved by the morning run (hrb_nrlto.js).
+
+    The workbook's NR LTO tab is only filled by the 10pm run, after racing.
+    Returns None if there is no complete list for the day.
+    """
+    path = PRESET_DIR / "{}_nr_lto.txt".format(day.date())
+    if not path.exists():
+        return None
+    lines = [l.strip() for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
+    if not lines or lines[0] != "HRB_NRLTO" or lines[-1] != "END":
+        log.warning("%s is incomplete - ignored", path.name)
+        return None
+    return {norm_name(l.split("~")[-1]) for l in lines[1:-1]}
+
+
 # --------------------------------------------------------------------- the run
 
-def run(workbook, day):
+def load_card(path):
+    """A racecard saved by an earlier run (or assembled by hand for a past day)."""
+    card = pd.read_csv(path, dtype=str, keep_default_na=False)
+    log.info("Racecard from file %s (%d runners) - not the live API", Path(path).name, len(card))
+    return card
+
+
+def run(workbook, day, card_path=None):
     to_rows, nr_lto_names = read_to_sheet(workbook)
+    hrb_nr_lto = read_nr_lto_file(day)
+    nr_lto_known = hrb_nr_lto is not None or bool(nr_lto_names)
+    nr_lto_names = set(nr_lto_names) | (hrb_nr_lto or set())
+    if not nr_lto_known:
+        log.warning("NO NR LTO DATA for %s - presets using it are not reliable", day.date())
     log.info("TO sheet: %d horses", len(to_rows))
 
-    card_runners = fetch_card_runners()
+    if card_path:
+        card_runners = load_card(card_path)
+    else:
+        card_runners = fetch_card_runners()
+        # Keep the card: the API serves today only, so this is the only way to
+        # rerun a past day later (e.g. after new presets are added).
+        PRESET_DIR.mkdir(parents=True, exist_ok=True)
+        saved = PRESET_DIR / "{}_card.csv".format(day.date())
+        card_runners.to_csv(saved, index=False)
+        log.info("Racecard saved to %s", saved.name)
     matches, unmatched = join_to_card(to_rows, card_runners)
     log.info("Joined to racecard: %d matched, %d not found", len(matches), len(unmatched))
     if matches.empty:
@@ -231,6 +274,22 @@ def run(workbook, day):
     engine = pipeline.make_engine()
     try:
         features = history.build(engine, matches, day)
+        # A racecard gap shorter than the database's is either a run HRB does not
+        # hold (flag it) or a point-to-point (not a run: use the database's gap, as
+        # HRB and therefore every backtest does).
+        stale_notes = {}
+        for idx in features.index[features["history_stale"].astype(bool)]:
+            last_run = features.loc[idx, "last_run"]
+            note = missing_run_note(matches.loc[idx, "HorseId"], day, last_run)
+            if note is None:
+                days = (day.date() - last_run.date()).days
+                log.info("%s: database is current; days since last run %s -> %d",
+                         matches.loc[idx, "Horse"], matches.loc[idx, "DSLR"], days)
+                matches.loc[idx, "DSLR"] = str(days)
+                features.loc[idx, "history_stale"] = False
+            else:
+                stale_notes[idx] = note
+                log.info("Stale history: %s - %s", matches.loc[idx, "Horse"], note)
         card = todays_card.build(engine, matches, features, day)
         headgear_vocab = [r[0] for r in engine.connect().execute(pipeline.text(
             "SELECT DISTINCT headgear FROM hrb_newton WHERE headgear IS NOT NULL")).fetchall()]
@@ -253,17 +312,12 @@ def run(workbook, day):
         for name in sorted(selections["System"].unique()):
             hits[name] = preset_stats(name, presets[name], snapshot, snap_stamp)
 
-    stale_notes = {}
-    for idx in card.index[card["history_stale"].astype(bool)]:
-        stale_notes[idx] = missing_run_note(matches.loc[idx, "HorseId"], day)
-        log.info("Stale history: %s - %s", matches.loc[idx, "Horse"], stale_notes[idx])
-
     return {
         "stale_notes": stale_notes,
         "day": day, "workbook": Path(workbook), "matches": matches, "card": card,
         "selections": selections, "skipped": skipped, "presets": presets,
         "stats": hits, "unmatched": unmatched, "latest": latest,
-        "nr_lto_count": len(nr_lto_names),
+        "nr_lto_count": len(nr_lto_names), "nr_lto_known": nr_lto_known,
     }
 
 
@@ -437,7 +491,8 @@ def write_html(res, horses, xlsx_path, path):
         wb=e(res["workbook"].name), cards="\n".join(cards), skipped=skipped_html, unmatched=unmatched_html,
         b64=xlsx_b64, xname="{}_preset_matches.xlsx".format(day.date()),
         options="".join('<option>{}</option>'.format(e(c)) for c in all_codes),
-        nrnote=("NR LTO sheet read ({} horse(s))".format(res["nr_lto_count"])),
+        nrnote=("NR LTO list: {} horse(s)".format(res["nr_lto_count"]) if res["nr_lto_known"]
+                else "NO NR LTO DATA - presets using it are not reliable"),
     )
     Path(path).write_text(page, encoding="utf-8")
     return path
@@ -511,6 +566,8 @@ def main():
     ap.add_argument("--file", help="TO workbook (default: today's, found automatically)")
     ap.add_argument("--date", help="YYYY-MM-DD (default: from the file name, else today)")
     ap.add_argument("--no-open", action="store_true")
+    ap.add_argument("--card", help="saved racecard CSV instead of the live API (default for a past day: "
+                                   "output/presets/<date>_card.csv if it exists)")
     a = ap.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s  %(levelname)s  %(message)s",
@@ -518,10 +575,16 @@ def main():
                                   logging.FileHandler(PROJECT_ROOT / "to_filtered.log", encoding="utf-8")])
     day = pd.Timestamp(a.date) if a.date else (date_from_filename(a.file) if a.file else pd.Timestamp.today().normalize())
     wb = Path(a.file) if a.file else find_to_file(day)
-    if day.normalize() != pd.Timestamp.today().normalize():
-        log.warning("Racecards come from the live API (today only); %s is not today, so most horses will not be found.", day.date())
+    card = a.card
+    if not card and day.normalize() != pd.Timestamp.today().normalize():
+        saved = PRESET_DIR / "{}_card.csv".format(day.date())
+        if saved.exists():
+            card = str(saved)
+        else:
+            log.warning("Racecards come from the live API (today only) and no saved card exists for %s, "
+                        "so most horses will not be found.", day.date())
 
-    res = run(wb, day)
+    res = run(wb, day, card)
     horses = build_tables(res)
     stem = "{}_preset_matches".format(day.date())
     try:

@@ -20,7 +20,19 @@ Output (in `E:\racing\AI\GitHub\TO_Filtered\output\presets\`):
 1. Check the workbook exists: `E:\racing\<year>\TO\<mm Mon>\<dd.mm.yyyy> <Day>.xlsx`
    (day suffix varies - Tues/Thurs - the script matches on the date). The CEO
    may name a different file: pass it with `--file`.
-2. Run from the project folder (takes ~75 s; needs the MySQL database up and
+2. **Collect today's NR LTO list from HRB first (every run, do it yourself).** The workbook's NR LTO tab is only
+   filled by the 10pm TO run, after racing, and nine presets need it (MULT005/033/036 and FLT038/040/041 need a
+   non-runner last time; NH028/032/033 need NOT one).
+   - In Claude in Chrome (signed in to horseracebase.com; if it shows Log In, ask the CEO to sign in), open
+     `https://www.horseracebase.com/multicuts.php`.
+   - Run `E:\racing\AI\GitHub\TO_Filtered\hrb_nrlto.js` with javascript_tool, then read the page with
+     get_page_text.
+   - Save the lines from `HRB_NRLTO` to `END`, exactly as shown, to
+     `E:\racing\AI\GitHub\TO_Filtered\output\presets\YYYY-MM-DD_nr_lto.txt`. `FAILED` means it was not read.
+   - This is one page view, not a download. Close the tab afterwards. The workbook is not changed.
+   - If it cannot be collected, still make the page, and tell the CEO those nine presets are not reliable (the page
+     header says "NO NR LTO DATA").
+3. Run from the project folder (takes ~75 s; needs the MySQL database up and
    must be run on the day of racing - racecards come live from the Racing API):
 
 ```
@@ -28,9 +40,18 @@ cd /d E:\racing\AI\GitHub\TO_Filtered
 python daily_presets.py
 ```
 
-   Options: `--file "<path to xlsx>"`, `--date YYYY-MM-DD`, `--no-open` (don't launch the browser).
+   Options: `--file "<path to xlsx>"`, `--date YYYY-MM-DD`, `--no-open` (don't launch the browser),
+   `--card <csv>` (use a saved racecard instead of the live API).
+
+   **Rerunning a past day** (e.g. the CEO saved new presets after the morning run): every live run
+   saves its racecard to `output\presets\<date>_card.csv`, and `--file` with a past day's workbook
+   uses that file automatically. The live API can't help - it serves today and tomorrow only. If a
+   day has no saved card (before 2026-12-22), build one as was done for 21 Dec (see TO_Filtered
+   CHANGELOG): TO_Project's `<date>_runners.csv` plus Going/Surface/RaceName columns. Running before
+   midnight still works live. To spot new presets, compare each preset's `created` field in
+   `subset2_presets.json` with the time of the earlier run.
    Run it with the Bash/PowerShell tool yourself - the CEO is a non-coder, don't hand them commands unless asked.
-3. The script opens the page in the default browser. Report back, in plain English:
+4. The script opens the page in the default browser. Report back, in plain English:
    how many horses were checked, how many qualify for at least one preset, the busiest
    horses, anything in the "Not found on today's racecard" banner (non-runners), and the
    paths of the page and Excel file.
@@ -46,7 +67,7 @@ python daily_presets.py
 - **BSP is not tested.** `bsp_range` and `year_range` are neutralised; the BSP band is
   shown on every line ("BSP must be: ...") for checking at the off.
 - Presets restricted to months/weeks not including today are listed under "out of season".
-- `nr_lto` is taken from the workbook's **NR LTO** sheet (empty sheet = no non-runners LTO).
+- `nr_lto` comes from the HRB list saved in step 2, plus anything on the workbook's **NR LTO** sheet.
 - Backtest stats (bets, win %, BSP P&L, ROI) use the preset's real BSP band and years;
   cached in `output\presets\preset_stats_cache.json` and recomputed automatically when
   a preset changes or the S2 snapshot is rebuilt.

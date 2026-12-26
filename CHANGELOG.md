@@ -5,6 +5,39 @@ All changes made to the project, newest first.
 ---
 
 
+## 2026-12-26 — NR LTO list collected in the morning
+
+- The workbook's NR LTO tab is only filled by the 10pm run, so the morning page could not apply the nine presets that
+  use it. New `hrb_nrlto.js` reads HRB shortcut 300 ("Non runner since last run") and the list is saved to
+  `output/presets/<date>_nr_lto.txt`; `daily_presets.py` reads it. The skill now does this before every run.
+- The page header now says "NO NR LTO DATA" when there is neither.
+- 26 Dec rerun: 29 horses on the list; Reflect On Glory, Motazzen and Briefly now qualify for MULT005.
+
+## 2026-12-26 — Point-to-point gaps no longer flagged as missing runs
+
+- Dreal Deal and Everest The Brave were flagged "missing from HRB" although the database held the run named. The
+  racecard's days since last run was shorter than the database's, most likely because it counts point-to-points. HRB
+  does not (all 1,590 hunter chase runs from 2024 match the gap between rules runs).
+- `daily_presets.py`: if the Racing API's latest result is already in the database, nothing is flagged and the
+  database's days since last run is used for the preset filters. Dreal Deal 41 -> 122 days (dropped NH051), Everest
+  The Brave 27 -> 46. `history.py` now returns `last_run`.
+
+## 2026-12-22 — daily_presets: save the racecard, rerun past days
+
+- Every live run now saves the racecard it used to `output/presets/<date>_card.csv`. The API serves today and tomorrow
+  only, so this is what makes a past day re-runnable, e.g. after new presets are saved.
+- New `--card <csv>` option. Running with `--file`/`--date` for a past day picks up that day's saved card
+  automatically if it exists.
+- **21 Dec rerun (for NH047 and NH048, new since the morning run):** that day had no saved card, so one was put together
+  from the sources below.
+  - Runners: TO_Project's `2026-12-21_runners.csv`.
+  - Going: the first 21 Dec page, then filled across the meeting. Surface: "Standard" going means AW.
+  - Handicap status: the HRB Race Type in the workbook's left-hand block (filled down each race).
+  - Horse ID, jockey and DOB were left blank. They aren't used by the presets, but without the horse ID the stale note
+    can't name a missing run.
+  - The workbook had been re-saved at 22:08 with 49 horses (53 in the morning), so the rerun covers 49. 47 have at
+    least one preset. NH047 matched 17 and NH048 matched 8.
+
 ## 2026-12-19 — Preset page: Sort by dropdown, checkbox spacing
 
 - `daily_presets.py` page: new **Sort by** dropdown after the presets filter —
