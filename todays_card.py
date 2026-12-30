@@ -145,11 +145,16 @@ def build(engine, matches, features, today):
     card["headgear"] = [value if value is not None else "NONE" for value, _ in translated]
     card["headgear_certain"] = [certain for _, certain in translated]
 
-    # Jockey claim is not exposed on the Basic plan, so the two systems that
-    # filter on it cannot be evaluated. Zero is the database's own default for
-    # "no claim", and the flag records that the value was never established.
-    card["claim"] = 0
-    card["claim_known"] = False
+    # Today's claim is shown after the jockey's name, e.g. "Jack Power(5)"; a
+    # name with no figure is a jockey claiming nothing. A card with no Jockey
+    # column leaves the claim unknown: zero is the database's default.
+    if "Jockey" in matches:
+        claim = matches["Jockey"].fillna("").astype(str).str.extract(r"\((\d+)\)\s*$")[0]
+        card["claim"] = pd.to_numeric(claim).fillna(0).astype(int).values
+        card["claim_known"] = True
+    else:
+        card["claim"] = 0
+        card["claim_known"] = False
 
     card["handicap"] = card["race_type"].str.contains("Handicap").astype(int)
 

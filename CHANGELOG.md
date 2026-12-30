@@ -5,6 +5,13 @@ All changes made to the project, newest first.
 ---
 
 
+## 2026-12-30 — Today's jockey claim is now tested
+
+- `todays_card.py` set every claim to 0, so presets filtering on today's claim (FLT001, NH026, NH046, NH052, NH053,
+  NH056, NH058, MULT006) could never match. The claim is now read from the racecard's jockey name, e.g. "Jack Power(5)".
+- Found when NH058 missed Cadell (14:53 Haydock).
+
+
 ## 2026-12-26 — NR LTO list collected in the morning
 
 - The workbook's NR LTO tab is only filled by the 10pm run, so the morning page could not apply the nine presets that

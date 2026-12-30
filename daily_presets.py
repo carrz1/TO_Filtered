@@ -59,7 +59,7 @@ STATS_CACHE = PRESET_DIR / "preset_stats_cache.json"
 # Claim LTO is NOT here: it comes from hrb_newton and was cross-checked against
 # the Racing API's per-run jockey_claim_lbs (52 of 52 horses agreed, 2026-12-18).
 UNVERIFIED = {
-    "claim": "today's jockey claim is not on the pre-race racecard",
+    "claim": "today's jockey claim is not on this saved racecard",
     "rcm_groups": "class move is not derived, so this preset cannot match",
 }
 
@@ -327,9 +327,10 @@ def split_name(name):
     return code, rest
 
 
-def preset_warnings(preset):
+def preset_warnings(preset, claim_known=True):
     applied = selector.active_filters(preset)
-    return sorted({note for field, note in UNVERIFIED.items() if field in applied})
+    return sorted({note for field, note in UNVERIFIED.items()
+                   if field in applied and not (field == "claim" and claim_known)})
 
 
 def build_tables(res):
@@ -347,7 +348,7 @@ def build_tables(res):
                 "bsp": s["RequiredBSP"] or "any",
                 "bets": st.get("bets"), "win_pct": st.get("win_pct"),
                 "pl": st.get("pl"), "roi": st.get("roi"),
-                "warn": preset_warnings(res["presets"][s["System"]])
+                "warn": preset_warnings(res["presets"][s["System"]], "Jockey" in matches)
                         + ([LTO_WARNING] if idx in res["stale_notes"]
                            and LTO_FILTERS & set(selector.active_filters(res["presets"][s["System"]])) else []),
             })
